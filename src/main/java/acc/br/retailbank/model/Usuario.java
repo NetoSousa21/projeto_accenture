@@ -1,6 +1,7 @@
 package acc.br.retailbank.model;
 
 import acc.br.retailbank.model.enums.NivelUsuario;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
@@ -47,7 +48,7 @@ public class Usuario {
     private Endereco endereco;
 
     @OneToMany(mappedBy = "vendedor", cascade = CascadeType.ALL, orphanRemoval = true)
-    @JsonManagedReference
+    @JsonIgnoreProperties("vendedor")
     private List<Produto> produtos;
 
     @Builder.Default
@@ -57,6 +58,10 @@ public class Usuario {
     @Builder.Default
     private NivelUsuario nivel = NivelUsuario.BRONZE;
 
+    @Lob
+    @Column(columnDefinition = "LONGTEXT")
+    private String fotoPerfil;
+
     public void adicionarPontuacao(int pontos) {
         this.pontuacao += pontos;
         atualizarNivel();
@@ -64,5 +69,12 @@ public class Usuario {
 
     private void atualizarNivel() {
         this.nivel = NivelUsuario.fromPontuacao(this.pontuacao);
+    }
+
+    public String getFotoPerfilUrl() {
+        if (fotoPerfil == null || fotoPerfil.isBlank()) {
+            return "";
+        }
+        return "data:image/jpeg;base64," + fotoPerfil;
     }
 }

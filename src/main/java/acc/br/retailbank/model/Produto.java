@@ -1,6 +1,6 @@
 package acc.br.retailbank.model;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
@@ -38,8 +38,12 @@ public class Produto {
 
     @ManyToOne
     @JoinColumn(name = "vendedor_id")
-    @JsonBackReference
+    @JsonIgnoreProperties({"produtos", "senha", "conta", "endereco"})
     private Usuario vendedor;
+
+    @Lob
+    @Column(columnDefinition = "LONGTEXT")
+    private String fotoProduto;
 
     public boolean temEstoqueDisponivel(int quantidade) {
         return quantidade > 0 && this.quantidadeEstoque >= quantidade;
