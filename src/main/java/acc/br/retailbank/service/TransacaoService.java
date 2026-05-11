@@ -1,14 +1,19 @@
 package acc.br.retailbank.service;
 
 import acc.br.retailbank.model.ContaCorrente;
+import acc.br.retailbank.model.Transacao;
 import acc.br.retailbank.model.Usuario;
+import acc.br.retailbank.model.enums.TipoTransacao;
 import acc.br.retailbank.repository.ContaCorrenteRepository;
+import acc.br.retailbank.repository.TransacaoRepository;
 import acc.br.retailbank.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -16,6 +21,11 @@ public class TransacaoService {
 
     private final UsuarioRepository usuarioRepository;
     private final ContaCorrenteRepository contaCorrenteRepository;
+    private final TransacaoRepository transacaoRepository;
+
+    public List<Transacao> listarTransacoesPorUsuario(Long usuarioId) {
+        return transacaoRepository.findByUsuarioIdOrderByDataDesc(usuarioId);
+    }
 
     @Transactional
     public ContaCorrente depositar(Long usuarioId, BigDecimal valor) {
@@ -25,8 +35,11 @@ public class TransacaoService {
         ContaCorrente conta = usuario.getConta();
 
         conta.setSaldo(conta.getSaldo().add(valor));
+        contaCorrenteRepository.save(conta);
 
-        return contaCorrenteRepository.save(conta);
+        registrarTransacao(usuario, valor, TipoTransacao.DEPOSITO, "Depósito em conta");
+
+        return conta;
     }
 
     @Transactional
@@ -41,8 +54,11 @@ public class TransacaoService {
         }
 
         conta.setSaldo(conta.getSaldo().subtract(valor));
+        contaCorrenteRepository.save(conta);
 
-        return contaCorrenteRepository.save(conta);
+        registrarTransacao(usuario, valor, TipoTransacao.SAQUE, "Saque em conta");
+
+        return conta;
     }
 
     @Transactional
@@ -68,6 +84,9 @@ public class TransacaoService {
 
         contaCorrenteRepository.save(contaOrigem);
         contaCorrenteRepository.save(contaDestino);
+
+        registrarTransacao(origem, valor, TipoTransacao.PIX, "PIX enviado para " + destino.getNome());
+        registrarTransacao(destino, valor, TipoTransacao.PIX, "PIX recebido de " + origem.getNome());
 
         return "PIX realizado com sucesso.";
     }
@@ -96,7 +115,22 @@ public class TransacaoService {
         contaCorrenteRepository.save(contaOrigem);
         contaCorrenteRepository.save(contaDestino);
 
+        registrarTransacao(origem, valor, TipoTransacao.TRANSFERENCIA, "Transferência enviada para " + destino.getNome());
+        registrarTransacao(destino, valor, TipoTransacao.TRANSFERENCIA, "Transferência recebida de " + origem.getNome());
+
         return "Transferência realizada com sucesso.";
+    }
+
+    @Transactional
+    public void registrarTransacao(Usuario usuario, BigDecimal valor, TipoTransacao tipo, String descricao) {
+        Transacao transacao = Transacao.builder()
+                .usuario(usuario)
+                .valor(valor)
+                .tipo(tipo)
+                .descricao(descricao)
+                .data(LocalDateTime.now())
+                .build();
+        transacaoRepository.save(transacao);
     }
 
     private Usuario buscarUsuario(Long usuarioId) {
@@ -109,4 +143,4 @@ public class TransacaoService {
             throw new RuntimeException("O valor deve ser maior que zero.");
         }
     }
-}
+}

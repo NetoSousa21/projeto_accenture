@@ -6,7 +6,9 @@ import acc.br.retailbank.model.Pedido;
 import acc.br.retailbank.model.Produto;
 import acc.br.retailbank.model.Usuario;
 import acc.br.retailbank.model.enums.StatusPedido;
+import acc.br.retailbank.model.enums.TipoTransacao;
 import acc.br.retailbank.repository.ContaCorrenteRepository;
+
 import acc.br.retailbank.repository.PedidoRepository;
 import acc.br.retailbank.repository.ProdutoRepository;
 import acc.br.retailbank.repository.UsuarioRepository;
@@ -26,6 +28,7 @@ public class PedidoService {
     private final ProdutoRepository produtoRepository;
     private final UsuarioRepository usuarioRepository;
     private final ContaCorrenteRepository contaCorrenteRepository;
+    private final TransacaoService transacaoService;
 
     @Transactional
     public PedidoDTO comprar(Long compradorId, Long produtoId, Integer quantidade) {
@@ -37,10 +40,11 @@ public class PedidoService {
         Usuario vendedor = produto.getVendedor();
         BigDecimal valorTotal = calcularValorTotal(produto, quantidade);
 
-        realizarPagamento(comprador, vendedor, valorTotal);
+        realizarPagamento(comprador, vendedor, valorTotal, produto.getNome());
 
         produto.baixarEstoque(quantidade);
         produtoRepository.save(produto);
+
 
         // Atribuir pontuação
         comprador.adicionarPontuacao(1);
@@ -80,7 +84,7 @@ public class PedidoService {
             throw new RuntimeException("Apenas pedidos reservados podem ser confirmados.");
         }
 
-        realizarPagamento(pedido.getComprador(), pedido.getVendedor(), pedido.getValorTotal());
+        realizarPagamento(pedido.getComprador(), pedido.getVendedor(), pedido.getValorTotal(), pedido.getProduto().getNome());
 
         // Atribuir pontuação na confirmação da reserva
         Usuario comprador = pedido.getComprador();
@@ -148,7 +152,7 @@ public class PedidoService {
         return produto.getPreco().multiply(BigDecimal.valueOf(quantidade));
     }
 
-    private void realizarPagamento(Usuario comprador, Usuario vendedor, BigDecimal valorTotal) {
+    private void realizarPagamento(Usuario comprador, Usuario vendedor, BigDecimal valorTotal, String nomeProduto) {
         ContaCorrente contaComprador = comprador.getConta();
         ContaCorrente contaVendedor = vendedor.getConta();
 
@@ -161,6 +165,10 @@ public class PedidoService {
 
         contaCorrenteRepository.save(contaComprador);
         contaCorrenteRepository.save(contaVendedor);
+
+        // Registrar no histórico de transações
+        transacaoService.registrarTransacao(comprador, valorTotal, TipoTransacao.COMPRA, "Compra do produto: " + nomeProduto);
+        transacaoService.registrarTransacao(vendedor, valorTotal, TipoTransacao.VENDA, "Venda do produto: " + nomeProduto);
     }
 
     private Pedido salvarPedido(
