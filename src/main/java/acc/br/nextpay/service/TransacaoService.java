@@ -8,6 +8,8 @@ import acc.br.nextpay.repository.ContaCorrenteRepository;
 import acc.br.nextpay.repository.TransacaoRepository;
 import acc.br.nextpay.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,9 @@ public class TransacaoService {
             .or(() -> usuarioRepository.findByCpfCnpj(chavePix))
             .orElseThrow(() -> new RuntimeException("Chave PIX não encontrada."));
     }
+
+    @Autowired
+    private EmailService emailService;
 
     @Transactional
     public ContaCorrente depositar(Long usuarioId, BigDecimal valor) {
@@ -93,6 +98,18 @@ public class TransacaoService {
 
         registrarTransacao(origem, valor, TipoTransacao.PIX, "PIX enviado para " + destino.getNome());
         registrarTransacao(destino, valor, TipoTransacao.PIX, "PIX recebido de " + origem.getNome());
+
+        try {
+            emailService.enviarEmail(
+                    destino.getEmail(),
+                    "Você recebeu um PIX - NextPay",
+                    "Olá, " + destino.getNome() + "!\n\n" +
+                    "Você recebeu um PIX de R$ " + valor + " enviado por " + origem.getNome() + ".\n\n" +
+                    "Acesse sua conta NextPay para visualizar a movimentação."
+            );
+        } catch (Exception e) {
+            System.out.println("Erro ao enviar e-mail de PIX recebido: " + e.getMessage());
+        }
 
         return "PIX realizado com sucesso.";
     }

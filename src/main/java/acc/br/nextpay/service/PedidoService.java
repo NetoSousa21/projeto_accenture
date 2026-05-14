@@ -5,6 +5,7 @@ import acc.br.nextpay.model.ContaCorrente;
 import acc.br.nextpay.model.Pedido;
 import acc.br.nextpay.model.Produto;
 import acc.br.nextpay.model.Usuario;
+import acc.br.nextpay.model.enums.NivelUsuario;
 import acc.br.nextpay.model.enums.StatusPedido;
 import acc.br.nextpay.model.enums.TipoTransacao;
 import acc.br.nextpay.repository.ContaCorrenteRepository;
@@ -13,6 +14,8 @@ import acc.br.nextpay.repository.PedidoRepository;
 import acc.br.nextpay.repository.ProdutoRepository;
 import acc.br.nextpay.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +32,9 @@ public class PedidoService {
     private final UsuarioRepository usuarioRepository;
     private final ContaCorrenteRepository contaCorrenteRepository;
     private final TransacaoService transacaoService;
+
+    @Autowired
+    private EmailService emailService;
 
     @Transactional
     public PedidoDTO comprar(Long compradorId, Long produtoId, Integer quantidade) {
@@ -89,12 +95,34 @@ public class PedidoService {
         // Atribuir pontuação na confirmação da reserva
         Usuario comprador = pedido.getComprador();
         Usuario vendedor = pedido.getVendedor();
+
+        NivelUsuario nivelAnteriorComprador = comprador.getNivel();
+        NivelUsuario nivelAnteriorVendedor = vendedor.getNivel();
+
         comprador.adicionarPontuacao(1);
         vendedor.adicionarPontuacao(1);
-        usuarioRepository.saveAndFlush(comprador); // Alterado para saveAndFlush
-        usuarioRepository.saveAndFlush(vendedor); // Alterado para saveAndFlush
+
+        usuarioRepository.saveAndFlush(comprador);
+        usuarioRepository.saveAndFlush(vendedor);
+
+        notificarMudancaDeNivel(comprador, nivelAnteriorComprador);
+        notificarMudancaDeNivel(vendedor, nivelAnteriorVendedor); // Alterado para saveAndFlush
 
         pedido.setStatus(StatusPedido.FINALIZADO);
+
+        try {
+            emailService.enviarEmail(
+                    vendedor.getEmail(),
+                    "Produto vendido - NextPay",
+                    "Olá, " + vendedor.getNome() + "!\n\n" +
+                    "Seu produto foi vendido com sucesso no marketplace.\n\n" +
+                    "Produto: " + pedido.getProduto().getNome() + "\n" +
+                    "Valor da venda: R$ " + pedido.getValorTotal() + "\n\n" +
+                    "O valor já foi transferido para sua conta."
+            );
+        } catch (Exception e) {
+            System.out.println("Erro ao enviar e-mail de venda: " + e.getMessage());
+        }
 
         return montarDTO(pedidoRepository.save(pedido));
     }
@@ -169,6 +197,28 @@ public class PedidoService {
         // Registrar no histórico de transações
         transacaoService.registrarTransacao(comprador, valorTotal, TipoTransacao.COMPRA, "Compra do produto: " + nomeProduto);
         transacaoService.registrarTransacao(vendedor, valorTotal, TipoTransacao.VENDA, "Venda do produto: " + nomeProduto);
+    }
+
+    private void notificarMudancaDeNivel(Usuario usuario, NivelUsuario nivelAnterior) {
+        NivelUsuario nivelAtual = usuario.getNivel();
+
+        if (nivelAtual == null || nivelAnterior == null) {
+            return;
+        }
+
+        if (!nivelAtual.equals(nivelAnterior)) {
+            try {
+                emailService.enviarEmail(
+                        usuario.getEmail(),
+                        "Parabéns! Você subiu de nível no NextPay",
+                        "Olá, " + usuario.getNome() + "!\n\n" +
+                        "Sua conta no marketplace foi promovida para o nível " + nivelAtual + ".\n\n" +
+                        "Continue comprando e vendendo para alcançar novos benefícios."
+                );
+            } catch (Exception e) {
+                System.out.println("Erro ao enviar e-mail de mudança de nível: " + e.getMessage());
+            }
+        }
     }
 
     private Pedido salvarPedido(

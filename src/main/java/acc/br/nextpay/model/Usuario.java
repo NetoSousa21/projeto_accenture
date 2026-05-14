@@ -19,6 +19,9 @@ import java.util.List;
 @Builder
 public class Usuario {
 
+    private boolean emailConfirmado = false;
+    private String tokenConfirmacao;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -80,4 +83,29 @@ public class Usuario {
 
     public void setFotoPerfilUrl(String u) {
     }
+
+    public NivelUsuario getNivel() {
+        return this.nivel;
+    }
+
+    public void setNivel(NivelUsuario nivel) {
+        this.nivel = nivel;
+    }
+
+    public boolean isEmailConfirmado() {
+    return emailConfirmado;
+    }
+
+    public void setEmailConfirmado(boolean emailConfirmado) {
+        this.emailConfirmado = emailConfirmado;
+    }
+
+    public String getTokenConfirmacao() {
+        return tokenConfirmacao;
+    }
+
+    public void setTokenConfirmacao(String tokenConfirmacao) {
+        this.tokenConfirmacao = tokenConfirmacao;
+    }
+    
 }

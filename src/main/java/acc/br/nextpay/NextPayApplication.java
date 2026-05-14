@@ -4,10 +4,10 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class RetailbankApplication {
+public class NextPayApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(RetailbankApplication.class, args);
+		SpringApplication.run(NextPayApplication.class, args);
 	}
 
 }

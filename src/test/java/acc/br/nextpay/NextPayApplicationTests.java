@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-class RetailbankApplicationTests {
+class NextPayApplicationTests {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private TransacaoService transacaoService;
@@ -103,7 +103,7 @@ class RetailbankApplicationTests {
 
     @Test
     void testeEnumsEMain() {
-        RetailbankApplication.main(new String[] {});
+        NextPayApplication.main(new String[] {});
         for (TipoUsuario t : TipoUsuario.values()) Assertions.assertNotNull(TipoUsuario.valueOf(t.name()));
         for (StatusPedido s : StatusPedido.values()) Assertions.assertNotNull(StatusPedido.valueOf(s.name()));
     }

@@ -1,9 +1,11 @@
 package acc.br.nextpay.controller;
 
+import acc.br.nextpay.dto.ConfirmacaoEmailDTO;
 import acc.br.nextpay.model.Usuario;
 import acc.br.nextpay.service.UsuarioService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -54,5 +56,11 @@ public class UsuarioController {
             @RequestBody Usuario usuario) {
 
         return ResponseEntity.ok(usuarioService.atualizarUsuario(id, usuario));
+    }
+
+    @PostMapping("/confirmar-email")
+    public ResponseEntity<String> confirmarEmail(@RequestBody ConfirmacaoEmailDTO dto) {
+        usuarioService.confirmarCodigoEmail(dto.getEmail(), dto.getCodigo());
+        return ResponseEntity.ok("Cadastro realizado com sucesso.");
     }
 }

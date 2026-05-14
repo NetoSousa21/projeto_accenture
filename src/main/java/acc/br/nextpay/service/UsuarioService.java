@@ -6,6 +6,8 @@ import acc.br.nextpay.model.Usuario;
 import acc.br.nextpay.model.enums.StatusConta;
 import acc.br.nextpay.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +23,9 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final ViaCepService viaCepService;
     private final PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private EmailService emailService;
 
     @Transactional
     public Usuario cadastrarUsuario(Usuario usuario, String cep, String numero) {
@@ -51,12 +56,36 @@ public class UsuarioService {
 
         usuario.setConta(conta);
 
-        return usuarioRepository.save(usuario);
+        String token = String.valueOf((int) (Math.random() * 900000) + 100000);
+
+        usuario.setTokenConfirmacao(token);
+        usuario.setEmailConfirmado(false);
+
+        Usuario usuarioSalvo = usuarioRepository.save(usuario);
+
+        try {
+            emailService.enviarEmail(
+                usuarioSalvo.getEmail(),
+                "Código de confirmação - NextPay",
+                "Olá, " + usuarioSalvo.getNome() + "!\n\n" +
+                "Seu código de confirmação é:\n\n" +
+                token + "\n\n" +
+                "Digite esse código na tela de confirmação para ativar sua conta."
+            );
+        } catch (Exception e) {
+            System.out.println("Erro ao enviar e-mail de confirmação: " + e.getMessage());
+        }
+
+        return usuarioSalvo;
     }
 
     public Usuario login(String email, String senha) {
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("E-mail ou senha inválidos."));
+        
+        if (!usuario.isEmailConfirmado()) {
+            throw new RuntimeException("Confirme seu e-mail antes de fazer login.");
+        }
 
         // Comparando a senha fornecida com o hash no banco
         if (!passwordEncoder.matches(senha, usuario.getSenha())) {
@@ -96,6 +125,38 @@ public class UsuarioService {
         }
 
         return usuarioRepository.saveAndFlush(usuario);
+    }
+
+    @Transactional
+    public void confirmarCodigoEmail(String email, String codigo) {
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Usuário não encontrado."));
+
+        if (usuario.isEmailConfirmado()) {
+            throw new RuntimeException("E-mail já confirmado.");
+        }
+
+        if (usuario.getTokenConfirmacao() == null ||
+                !usuario.getTokenConfirmacao().equals(codigo)) {
+            throw new RuntimeException("Código de confirmação inválido.");
+        }
+
+        usuario.setEmailConfirmado(true);
+        usuario.setTokenConfirmacao(null);
+
+        usuarioRepository.save(usuario);
+
+        try {
+            emailService.enviarEmail(
+                    usuario.getEmail(),
+                    "Conta criada com sucesso - NextPay",
+                    "Olá, " + usuario.getNome() + "!\n\n" +
+                    "Sua conta foi confirmada e criada com sucesso.\n\n" +
+                    "Agora você já pode acessar o NextPay."
+            );
+        } catch (Exception e) {
+            System.out.println("Erro ao enviar e-mail de conta criada: " + e.getMessage());
+        }
     }
 
 }
